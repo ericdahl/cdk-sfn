@@ -1,17 +1,18 @@
-import aws_cdk.core as core
+from aws_cdk import Duration, Stack
 import aws_cdk.aws_stepfunctions as stepfunctions
 import aws_cdk.aws_stepfunctions_tasks as tasks
 import aws_cdk.aws_lambda as lambda_
+from constructs import Construct
 
 
-class SfnStack(core.Stack):
+class SfnStack(Stack):
 
-    def __init__(self, scope: core.Construct, construct_id: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         flip_coin_function = lambda_.Function(self,
                                               "FlipCoinFunction",
-                                              runtime=lambda_.Runtime.PYTHON_3_8,
+                                              runtime=lambda_.Runtime.PYTHON_3_13,
                                               handler="index.handler",
                                               code=lambda_.Code.from_asset("./sfn/lambda/flip_coin"))
 
@@ -21,7 +22,7 @@ class SfnStack(core.Stack):
 
         wait = stepfunctions.Wait(self,
                                   "Wait",
-                                  time=stepfunctions.WaitTime.duration(core.Duration.seconds(5)))
+                                  time=stepfunctions.WaitTime.duration(Duration.seconds(5)))
 
         tails_result = stepfunctions.Pass(self, "TailsResult")
         tails_result.next(flip_coin_invoke)
@@ -35,4 +36,5 @@ class SfnStack(core.Stack):
 
         stepfunctions.StateMachine(self,
                                    "StateMachine",
-                                   definition=flip_coin_invoke.next(wait.next(choice)))
+                                   definition_body=stepfunctions.DefinitionBody.from_chainable(
+                                       flip_coin_invoke.next(wait.next(choice))))
